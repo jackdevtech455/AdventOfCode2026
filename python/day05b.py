@@ -1,31 +1,9 @@
 """
 Day05a
-what is the sum of every number reachable in at most three button presses?
+What is the sum of every number reachable in any number of button presses?
 Input: ./5a_input.txt
 Test inputs:
-- ./5a_test1.txt | 4268:
-    0: (no buttons pushed)
-    1: [9][oct][bksp]
-    2: [9][/2][/2]
-    4: [9][/2]
-    5: [9][oct][/2]
-    8: [9][*9][bksp]
-    9: [9]
-    11: [9][oct]
-    13: [9][oct][oct]
-    36: [9][/2][*9]
-    40: [9][*9][/2]
-    49: [9][9][/2]
-    81: [9][*9]
-    89: [9][*9][1->9]
-    99: [9][9]
-    119: [9][oct][9]
-    121: [9][*9][oct]
-    143: [9][9][oct]
-    729: [9][*9][*9]
-    819: [9][*9][9]
-    891: [9][9][*9]
-    999: [9][9][9]
+- ./5a_test1.txt | 35332647
 """
 
 import re
@@ -34,7 +12,7 @@ import time
 start = time.monotonic()
 
 with open("files/day05/5a_input.txt") as f:
-    buttons_text_list = f.readline().split(" ")
+    buttons_list = f.readline().split(" ")
 
 # TEST1: [9] [*9] [/2] [1->9] [oct] [bksp]
 # INPUT: [1->9] [*5] [/3] [2] [0->8] [*7] [bksp] [oct] [9]
@@ -46,47 +24,58 @@ with open("files/day05/5a_input.txt") as f:
 # r"^\[oct\]$"                  [oct]
 # r"^\[bksp\]$"                 [bksp]
 
-button_combinations = []
-for button1 in buttons_text_list:
-    for button2 in buttons_text_list:
-        for button3 in buttons_text_list:
-            button_combinations.append((button1, button2, button3))
-        button_combinations.append((button1, button2))
-    button_combinations.append((button1,))
+def press_button(display: int, button_text: str) -> int:
+    if match := re.findall(pattern=r"^\[([0-9]+)\]$", string=button_text):  # [9] [2]
+        # print(f"{button_text=}, {match=}, append")
+        num = int(match[0])
+        new_display = (display * 10) + num
+    elif match := re.findall(pattern=r"^\[\*([0-9]+)\]$", string=button_text):  # [*9] [*5] [*7]
+        # print(f"{button_text=}, {match=}, multiply")
+        num = int(match[0])
+        new_display = display * num
+    elif match := re.findall(pattern=r"^\[/([0-9]+)\]$", string=button_text):  # [/2] [/3]
+        # print(f"{button_text=}, {match=}, divide")
+        num = int(match[0])
+        new_display = display // num
+    elif match := re.findall(pattern=r"^\[([0-9]+)->([0-9]+)\]$", string=button_text):  # [1->9] [0->8]
+        # print(f"{button_text=}, {match=}, replace")
+        a = int(match[0][0])
+        b = int(match[0][1])
+        str_display = str(display)
+        replaced = str_display.replace(str(a), str(b))
+        new_display = int(replaced)
+    elif match := re.findall(pattern=r"^\[oct\]$", string=button_text):  # [oct]
+        # print(f"{button_text=}, {match=}, oct")
+        new_display = int(oct(display)[2:])
+    elif match := re.findall(pattern=r"^\[bksp\]$", string=button_text):  # [bksp]
+        # print(f"{button_text=}, {match=}, bksp")
+        new_display = display // 10
+    else:
+        raise Exception("Unknown button")
 
-displays = set()
-for combination in button_combinations:
-    display = 0
-    for button_text in combination:
-        if match := re.findall(pattern=r"^\[([0-9]+)\]$", string=button_text):  # [9] [2]
-            # print(f"{button_text=}, {match=}, append")
-            num = int(match[0])
-            display = (display * 10) + num
-        elif match := re.findall(pattern=r"^\[\*([0-9]+)\]$", string=button_text):  # [*9] [*5] [*7]
-            # print(f"{button_text=}, {match=}, multiply")
-            num = int(match[0])
-            display = display * num
-        elif match := re.findall(pattern=r"^\[/([0-9]+)\]$", string=button_text):  # [/2] [/3]
-            # print(f"{button_text=}, {match=}, divide")
-            num = int(match[0])
-            display = display // num
-        elif match := re.findall(pattern=r"^\[([0-9]+)->([0-9]+)\]$", string=button_text):  # [1->9] [0->8]
-            # print(f"{button_text=}, {match=}, replace")
-            a = int(match[0][0])
-            b = int(match[0][1])
-            str_display = str(display)
-            replaced = str_display.replace(str(a), str(b))
-            display = int(replaced)
-        elif match := re.findall(pattern=r"^\[oct\]$", string=button_text):  # [oct]
-            # print(f"{button_text=}, {match=}, oct")
-            display = int(oct(display)[2:])
-        elif match := re.findall(pattern=r"^\[bksp\]$", string=button_text):  # [bksp]
-            # print(f"{button_text=}, {match=}, bksp")
-            display = display // 10
+    return new_display
 
-    displays.add(display)
 
-display_total = sum(displays)
+all_displays: set[int] = set()
+valid_displays: set[int] = set()
+visited_displays: set[int] = set()
 
-print(display_total)
+all_displays.add(0)
+valid_displays.add(0)
+
+def press_next_buttons(display: int):
+    visited_displays.add(display)
+    for button in buttons_list:
+        if (new_display := press_button(display=display, button_text=button)) > 9999:
+            continue
+        all_displays.add(new_display)
+        valid_displays.add(new_display)
+
+while valid_displays:
+    valid_display = valid_displays.pop()
+    if valid_display in visited_displays:
+        continue
+    press_next_buttons(valid_display)
+
+print(sum(all_displays))
 print("TIME: ", time.monotonic() - start)
